@@ -9,7 +9,7 @@ let
 
   baseLaunchers = [
     "nemo.desktop"
-    "org.gnome.Terminal.desktop"
+    "kitty.desktop"
     "cinnamon-settings.desktop"
   ];
 

@@ -76,6 +76,11 @@
               desktop = 10;
             };
           };
+
+          targets = {
+            kmscon.enable = false;
+            regreet.enable = false;
+          };
         };
       };
     };

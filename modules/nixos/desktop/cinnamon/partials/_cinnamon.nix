@@ -27,7 +27,7 @@ in
   config = lib.mkIf cfg.enable {
     services.xserver.desktopManager.cinnamon.enable = true;
 
-    # Matikan target GTK Stylix agar tema Catppuccin GTK lengkap (termasuk Cinnamon Shell) tidak tertimpa
+    # turn off gtk stylix for cinnamon theme
     stylix.targets.gtk.enable = lib.mkForce false;
 
     environment.systemPackages = with pkgs; [
@@ -48,13 +48,20 @@ in
       };
     };
 
+    xdg.mime = {
+      enable = true;
+      defaultApplications = {
+        "x-scheme-handler/terminal" = [ "kitty.desktop" ];
+      };
+    };
+
     programs.dconf = {
       enable = true;
       profiles.user.databases = [
         {
           settings = {
             "org/cinnamon" = {
-              panels-enabled = [ "1:0:bottom" ];
+              panels-enabled = [ "1:0:top" ];
 
               enabled-applets = [
                 "panel1:left:0:${menuUuid}:0"
@@ -98,6 +105,11 @@ in
 
             "org/cinnamon/desktop/effects" = {
               desktop-effects = true;
+            };
+
+            "org/cinnamon/desktop/default-applications/terminal" = {
+              exec = "${pkgs.kitty}/bin/kitty";
+              exec-arg = "-e";
             };
           };
         }

@@ -63,11 +63,11 @@
           info.enable = false;
         };
 
-        services.journald.settings.Journal = {
-          SystemMaxUse = "100M";
-          Storage = "persistent";
-          Compress = "yes";
-        };
+        # services.journald.settings.Journal = {
+        #   SystemMaxUse = "100M";
+        #   Storage = "persistent";
+        #   Compress = "yes";
+        # };
       };
     };
 }

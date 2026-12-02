@@ -26,15 +26,22 @@
       config = lib.mkIf cfg.enable {
         services.xserver.enable = true;
 
-        environment.systemPackages = with pkgs; [
-          customApplets
-          libgtop
-          lm_sensors
-          cinnamon-translations
-          nemo
-          mousepad
-          xclip
-        ];
+        environment = {
+          cinnamon.excludePackages = with pkgs; [
+            gnome-terminal
+            xterm
+          ];
+
+          systemPackages = with pkgs; [
+            customApplets
+            libgtop
+            lm_sensors
+            cinnamon-translations
+            nemo
+            mousepad
+            xclip
+          ];
+        };
 
         environment.sessionVariables = {
           GI_TYPELIB_PATH = "${pkgs.libgtop}/lib/girepository-1.0";
