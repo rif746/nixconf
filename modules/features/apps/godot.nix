@@ -22,11 +22,12 @@
 
       config = lib.mkIf cfg.enable {
         home.packages =
-          with pkgs.godotPackages;
+          with pkgs;
           [
-            godot
+            godotPackages.godot
+            blender
           ]
-          ++ (lib.optional cfg.mono.enable godot-mono);
+          ++ (lib.optional cfg.mono.enable godotPackages.godot-mono);
       };
     };
 }
