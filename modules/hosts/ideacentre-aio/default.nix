@@ -47,9 +47,32 @@
         nixos = {
           lowspec.enable = true;
           desktop.cinnamon.enable = true;
+          services = {
+            webserver.enable = true;
+            vnc = {
+              enable = true;
+              backend = "xvnc";
+              resolution = "1920x1080";
+              sessionCommand = "cinnamon-session";
+            };
+            ssh = {
+              enable = true;
+              passwordAuth.enable = true;
+            };
+            cloudflared = {
+              enable = true;
+              tunnels."5b502a52-c6dc-484e-a5ba-d0f508344705" = {
+                credentialsFile = "/etc/secrets/cloudflared-tunnel.json";
+                warpRouting.enable = true;
+                default = "http_status:404";
+                ingress = {
+                  "ideacenter.syarifubaidillah.my.id" = "ssh://localhost:22";
+                };
+              };
+            };
+          };
           tools = {
             devkit.adb.enable = true;
-            webserver.enable = true;
             twindesk.enable = true;
           };
         };

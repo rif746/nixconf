@@ -119,7 +119,7 @@ in
   config = lib.mkIf cfg.enable {
     systemd.user.tmpfiles.rules = [
       "d %h/.config/cinnamon/spices/${sysmonUuid} 0755 - - -"
-      "L+ %h/.config/cinnamon/spices/${sysmonUuid}/11.json - - - - ${sysmonConfig}"
+      "L+ %h/.config/cinnamon/spices/${sysmonUuid}/${sysmonUuid}.json - - - - ${sysmonConfig}"
     ];
   };
 }

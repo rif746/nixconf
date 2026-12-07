@@ -50,8 +50,10 @@
 
         nixos = {
           desktop.plasma.enable = true;
-          tools = {
+          services = {
             webserver.enable = true;
+          };
+          tools = {
             twindesk.enable = true;
             devkit = {
               adb.enable = true;

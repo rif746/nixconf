@@ -23,25 +23,12 @@
           default = false;
           description = "Discord Client";
         };
-        slack.enable = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = "Slack Client";
-        };
-        element.enable = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-          description = "Element Matrix Client";
-        };
       };
 
       config = lib.mkIf cfg.enable {
         home.packages =
           with pkgs;
-          (lib.optional cfg.ferdium.enable ferdium)
-          ++ (lib.optional cfg.discord.enable discord)
-          ++ (lib.optional cfg.slack.enable slack)
-          ++ (lib.optional cfg.element.enable element-desktop);
+          (lib.optional cfg.ferdium.enable ferdium) ++ (lib.optional cfg.discord.enable discord);
 
         xdg.configFile = lib.mkMerge [
           (lib.mkIf cfg.ferdium.enable {
@@ -49,13 +36,6 @@
           })
           (lib.mkIf cfg.discord.enable {
             "autostart/discord.desktop".source = "${pkgs.discord}/share/applications/discord.desktop";
-          })
-          (lib.mkIf cfg.slack.enable {
-            "autostart/slack.desktop".source = "${pkgs.slack}/share/applications/slack.desktop";
-          })
-          (lib.mkIf cfg.element.enable {
-            "autostart/element.desktop".source =
-              "${pkgs.element-desktop}/share/applications/element-desktop.desktop";
           })
         ];
       };

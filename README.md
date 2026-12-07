@@ -1,3 +1,4 @@
+
 # ❄️ NixOS & Home Manager Configuration
 
 This repository contains the NixOS system and Home Manager user environment configuration, built declaratively, modularly, and on top of **Flakes** (`flake-parts`).
@@ -28,6 +29,10 @@ This repository contains the NixOS system and Home Manager user environment conf
 ```text
 .
 ├── flake.nix
+├── docs/                          # Service and remote access guides
+│   ├── cloudflare.md
+│   ├── ssh.md
+│   └── vnc.md
 ├── modules/
 │   ├── features/                  # Home Manager feature modules (user space)
 │   │   ├── apps/                  # GUI applications (browser, communications, godot, jetbrains)
@@ -35,11 +40,18 @@ This repository contains the NixOS system and Home Manager user environment conf
 │   │       ├── shell/             # Main shell module & dynamic _<shell>.nix loader
 │   │       └── vcs.nix            # Version Control System (Git, LazyGit, GitHub CLI)
 │   ├── hosts/                     # Host-specific definitions
+│   │   ├── ideacentre-aio/        # IdeaCentre AIO host and hardware configuration (_hardware.nix)
+│   │   ├── lowend-pc/             # Low-end PC host and hardware configuration (_hardware.nix)
 │   │   └── pc-a520m/              # AMD A520M host and hardware configuration (_hardware.nix)
 │   └── nixos/                     # NixOS system-space modules
-│       ├── desktop/               # Desktop Environment (Plasma 6, DWM)
+│       ├── desktop/               # Desktop Environment (Plasma 6, Cinnamon, DWM)
+│       ├── services/              # System services (ssh, cloudflared, vnc)
+│       │   ├── ssh.nix
+│       │   ├── cloudflared.nix
+│       │   └── vnc.nix
 │       ├── system/                # Core OS (bootloader, audio, joystick, users)
-│       └── tools/                 # System services and development tools (webserver, gaming, virtualization)
+│       └── tools/                 # System tools (including Cloudflare WARP, webserver, gaming, virtualization)
+│           └── warp.nix           # nixos.tools.cloudflare-warp
 ```
 
 ---
@@ -48,22 +60,29 @@ This repository contains the NixOS system and Home Manager user environment conf
 
 ### NixOS (`nixos.*`)
 
-| Opsi | Tipe | Deskripsi |
+| Option | Type | Description |
 | --- | --- | --- |
 | `nixos.desktop.plasma.enable` | `bool` | Enable the KDE Plasma 6 desktop environment |
+| `nixos.services.ssh.enable` | `bool` | Enable hardened OpenSSH server and global host aliases; configure `passwordAuth.enable`, `allowedUsers` (`listOf str`, default current user), `authorizedKeys` (`listOf str`, default `[]`), and `hosts` (default `{}`; alias records include `hostname`, optional `user`, `port`, `identityFile`, and `extraConfig`) |
+| `nixos.services.cloudflared.enable` | `bool` | Enable Cloudflare Tunnel; `package` selects the `cloudflared` package and `tunnels` (default `{}`) defines tunnel credentials, WARP routing, fallback service, and ingress |
+| `nixos.services.vnc.enable` | `bool` | Enable localhost-bound virtual VNC; `backend` is `xvnc` (default; `wayvnc` reserved but not implemented), `user` defaults to `syarif`, `display` to `1`, `port` to `5900`, `resolution` to `1920x1080`, and `sessionCommand` to `cinnamon-session` |
+| `nixos.tools.cloudflare-warp.enable` | `bool` | Enable the Cloudflare WARP service (`services.cloudflare-warp`); this option is under `nixos.tools`, not `nixos.services` |
 | `nixos.tools.gaming.enable` | `bool` | Enable the gaming environment (Steam, GameMode) |
 | `nixos.tools.webserver.enable` | `bool` | Local development stack (Apache, PHP 8.3/8.5, MariaDB, Dnsmasq `*.test`) |
 | `nixos.tools.virtualisation.kvm.enable` | `bool` | KVM / QEMU and Libvirtd virtualization |
 | `nixos.tools.virtualisation.docker.enable` | `bool` | Docker container engine |
 
+The `ideacentre-aio` host currently enables SSH (including password authentication), a WARP-routed Cloudflare tunnel, and the `xvnc` virtual desktop. `lowend-pc` and `pc-a520m` do not enable these services.
+
 ### Home Manager (`features.*`)
 
-| Opsi | Tipe | Deskripsi |
+| Option | Type | Description |
 | --- | --- | --- |
 | `features.apps.browser.enable` | `bool` | Browser suite with XDG default browser wrapper |
+| `features.apps.godot.enable` | `bool` | Godot Engine (with optional `mono.enable` for C#) |
 | `features.apps.jetbrains.enable` | `bool` | JetBrains IDEs (PhpStorm, DataGrip, PyCharm, etc.) |
 | `features.cli.vcs.enable` | `bool` | Modular VCS toolchain (Git, LazyGit, GH CLI) |
-| `features.cli.nvim.enable` | `bool` | Neovim text editor setup |
+| `features.cli.nvim.enable` | `bool` | Neovim (Nixvim) setup with LSP (PHP/Blade, Go, Rust), snippets, surround, and autopairs |
 | `features.cli.llm.enable` | `bool` | CLI LLM tools wrapper |
 
 ---
@@ -90,19 +109,25 @@ rm configuration.nix
 
 > **Note:** Ensure the host module (`modules/hosts/<hostname>/default.nix`) imports `./_hardware.nix`.
 
-### 2. Build and Switch the Configuration
+### 2. Service & Remote Access Guides
 
-To apply configuration changes to a machine (for example, `pc-a520m`):
+- [SSH server and Cloudflare Access Browser SSH](docs/ssh.md)
+- [Cloudflare Tunnel and WARP setup](docs/cloudflare.md)
+- [Secure VNC access over WARP and SSH](docs/vnc.md)
+
+### 3. Build and Switch the Configuration
+
+To apply configuration changes to a machine (for example, `ideacentre-aio` or `pc-a520m`):
 
 ```bash
 # Use the shell module's built-in alias:
-rebuild
+rebuild .#<hostname>
 
 # Or use the native NixOS command:
-sudo nixos-rebuild switch --flake .#pc-a520m
+sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-### 3. Store Cleanup (Garbage Collection)
+### 4. Store Cleanup (Garbage Collection)
 
 ```bash
 # Use the built-in alias:
@@ -112,7 +137,7 @@ nix-clear
 sudo nix-collect-garbage -d
 ```
 
-### 4. Adding a New Host
+### 5. Adding a New Host
 
 1. Create a new directory under `modules/hosts/<hostname>/`.
 2. Follow the **Hardware Initialization** steps above to create `_hardware.nix`.

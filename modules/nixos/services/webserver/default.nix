@@ -1,6 +1,6 @@
 { ... }:
 {
-  flake.nixosModules.tools-webserver =
+  flake.nixosModules.service-webserver =
     {
       user,
       config,
@@ -9,7 +9,7 @@
       ...
     }:
     let
-      cfg = config.nixos.tools.webserver;
+      cfg = config.nixos.services.webserver;
       certDir = "/var/lib/ssl";
     in
     {
@@ -20,7 +20,7 @@
         (import ./partials/_dns-ssl.nix { inherit user cfg certDir; })
       ];
 
-      options.nixos.tools.webserver = {
+      options.nixos.services.webserver = {
         enable = lib.mkEnableOption "Local Web Development Environment (Apache, MariaDB, Dnsmasq for *.test)";
 
         mailpitDomain = lib.mkOption {

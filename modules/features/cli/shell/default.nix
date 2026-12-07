@@ -17,20 +17,20 @@
               if [ -d "$arg" ]; then
                 dest="$arg"
               else
-                echo "Error: Direktori '$arg' tidak ditemukan." >&2
+                echo "Error: Directory '$arg' not found." >&2
                 exit 1
               fi
               ;;
           esac
         done
 
-        # Gunakan -t -k (keep) agar bisa drop berkali-kali; tutup jendela / Esc jika selesai
+        # Use -t -k (keep) to handle multiple drops; close the window or press Esc when done
         ${pkgs.dragon-drop}/bin/dragon-drop -t -k | while IFS= read -r uri; do
-          # Hapus trailing \r dari format text/uri-list
+          # Remove the trailing \r from the text/uri-list format
           uri="''${uri%$'\r'}"
           [ -z "$uri" ] && continue
 
-          # Decode file:// URI secara akurat menggunakan Python bawaan
+          # Decode the file:// URI accurately using the bundled Python interpreter
           clean_path=$(${pkgs.python3}/bin/python3 -c '
             import sys, urllib.parse
             u = urllib.parse.urlparse(sys.argv[1])
@@ -38,7 +38,7 @@
             ' "$uri")
 
           if [ ! -e "$clean_path" ]; then
-            echo "Lewati (tidak ditemukan): $clean_path" >&2
+            echo "Skipping (not found): $clean_path" >&2
             continue
           fi
 
@@ -81,14 +81,14 @@
           format = "$hostname$directory$sudo$cmd_duration($git_branch$git_commit$git_state$git_metrics$git_status)([via ](bright-black)$nix_shell\${custom.flake}$nodejs$php$bun$golang$python)$line_break$character";
           right_format = "";
 
-          # 1. Prompt Character
+          # Prompt Character
           character = {
             success_symbol = "[   ](green)";
             error_symbol = "[   ](red)";
             vimcmd_symbol = "[   ](purple)";
           };
 
-          # 2. Hostname, Directory & Sudo
+          # Hostname, Directory & Sudo
           hostname = {
             ssh_only = false;
             ssh_symbol = "󰛳 ";
@@ -115,7 +115,7 @@
             style = "yellow";
           };
 
-          # 3. Git (dengan warna terpisah per simbol status)
+          # Git (separate color for each status symbol)
           git_branch = {
             symbol = " ";
             format = "on [$symbol$branch]($style) ";
@@ -163,7 +163,7 @@
             up_to_date = "";
           };
 
-          # 4. Nix devShell & Flake (memiliki trailing separator ' | ' hanya jika ada environment berikutnya)
+          # Nix devShell & Flake (show a trailing ' | ' separator only when another environment follows)
           nix_shell = {
             disabled = false;
             format = "[$symbol$state(\\($name\\))]($style)[ | ](bright-black)";
@@ -181,7 +181,7 @@
             style = "bright-blue";
           };
 
-          # 5. Bahasa Pemrograman (dipisahkan dengan ' | ' antar-environment)
+          # Programming languages (separated by ' | ' between environments)
           nodejs = {
             format = "[$symbol($version)]($style) ";
             symbol = " ";

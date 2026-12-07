@@ -39,12 +39,12 @@ let
 in
 {
   config = lib.mkMerge [
-    # 1. ADB & Fastboot (aktif jika adb, sdk, atau flutter dinyalakan)
+    # ADB & Fastboot (enabled when adb, sdk, or flutter is enabled)
     (lib.mkIf (adbCfg.enable || sdkCfg.enable || flutterCfg.enable) {
       environment.systemPackages = [ pkgs.android-tools ];
     })
 
-    # 2. Android SDK & JDK 17 (aktif jika sdk atau flutter dinyalakan)
+    # Android SDK & JDK 17 (enabled when sdk or flutter is enabled)
     (lib.mkIf (sdkCfg.enable || flutterCfg.enable) {
       nixpkgs.config.android_sdk.accept_license = true;
 
@@ -60,7 +60,7 @@ in
       };
     })
 
-    # 3. Flutter SDK (khusus paket flutter dan browser target web)
+    # Flutter SDK (includes the Flutter package and web-target browser)
     (lib.mkIf flutterCfg.enable {
       environment.systemPackages = [ pkgs.flutter ];
 
