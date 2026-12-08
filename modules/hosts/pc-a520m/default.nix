@@ -57,6 +57,7 @@
             twindesk.enable = true;
             devkit = {
               adb.enable = true;
+              golang.enable = true;
             };
             gaming = {
               enable = true;
