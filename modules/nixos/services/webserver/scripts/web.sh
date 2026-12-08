@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 VHOST_DIR="/var/lib/apache-vhosts"
 CERT_DIR="/var/lib/ssl"
 CA_DIR="/var/lib/ssl/ca"
+
+RAW_DOMAIN_EXT="@domainName@"
+DOMAIN_EXT="${RAW_DOMAIN_EXT#@domainName@}"
+DOMAIN_EXT="${DOMAIN_EXT:-test}"
+DOMAIN_EXT="${DOMAIN_EXT#.}"
 
 # ====================================================================
 # HELPERS
@@ -13,42 +18,82 @@ show_help() {
 Usage: $(basename "$0") <command> [arguments] [options]
 
 Commands:
-  link [domain] [--use <8.3|8.5>]   Link current directory to a local HTTPS domain (default PHP: 8.5)
-  unlink [domain] [--all]           Unlink current directory, specific domain, interactive list, or all
-  links                             List all active VirtualHost links and their PHP versions
-  help                              Show this help message
+  link [domain] [--use <8.3|8.5>]       Link current directory to a local HTTPS PHP domain (default PHP: 8.5)
+  link [domain] --port <port|url>       Proxy a local port/URL to a local HTTPS domain
+  proxy <port|url> [domain]             Shorthand for 'link [domain] --port <port|url>'
+  unlink [domain] [--all]               Unlink current directory, specific domain, interactive list, or all
+  links                                 List all active VirtualHost links, modes, and targets
+  help                                  Show this help message
 
 Examples:
-  $(basename "$0") link                        # Link <folder>.test with PHP 8.5
-  $(basename "$0") link --use 8.3              # Link <folder>.test with PHP 8.3
-  $(basename "$0") link kampus.test --use 8.3  # Link kampus.test with PHP 8.3
-  $(basename "$0") unlink                      # Unlink <folder>.test or pick from interactive list
-  $(basename "$0") unlink kampus.test          # Unlink specific domain
-  $(basename "$0") unlink --all                # Purge all VirtualHosts and SSL certs
-  $(basename "$0") links                       # Show all active links
+  $(basename "$0") link                              # Link <folder>.${DOMAIN_EXT} with PHP 8.5
+  $(basename "$0") link --use 8.3                    # Link <folder>.${DOMAIN_EXT} with PHP 8.3
+  $(basename "$0") link kampus.${DOMAIN_EXT} --use 8.3       # Link kampus.${DOMAIN_EXT} with PHP 8.3
+  $(basename "$0") link --port 3000                  # Proxy <folder>.${DOMAIN_EXT} -> http://127.0.0.1:3000
+  $(basename "$0") link api --port 8080              # Proxy api.${DOMAIN_EXT} -> http://127.0.0.1:8080
+  $(basename "$0") proxy 5173 vite                   # Proxy vite.${DOMAIN_EXT} -> http://127.0.0.1:5173
+  $(basename "$0") unlink                            # Unlink <folder>.${DOMAIN_EXT} or pick interactively
+  $(basename "$0") unlink kampus.${DOMAIN_EXT}               # Unlink specific domain
+  $(basename "$0") unlink --all                      # Purge all VirtualHosts and SSL certs
+  $(basename "$0") links                             # Show all active links
 EOF
 }
 
 normalize_domain() {
-    local input="$1"
+    local input="${1:-}"
     if [[ -n "$input" ]]; then
         input=$(echo "$input" | tr '[:upper:]' '[:lower:]')
         if [[ "$input" == *.* ]]; then
             echo "$input"
         else
-            echo "${input}.test"
+            echo "${input}.${DOMAIN_EXT}"
         fi
     else
         local raw_name
         raw_name=$(basename "$PWD")
-        echo "$(echo "$raw_name" | tr '[:upper:]' '[:lower:]').test"
+        echo "$(echo "$raw_name" | tr '[:upper:]' '[:lower:]').${DOMAIN_EXT}"
     fi
 }
 
 domain_to_slug() {
     local domain="$1"
-    local slug="${domain%.test}"
+    local slug="${domain%.${DOMAIN_EXT}}"
     echo "${slug//[^a-z0-9.-]/_}"
+}
+
+normalize_proxy_target() {
+    local raw="$1"
+    if [[ "$raw" =~ ^[0-9]+$ ]]; then
+        if (( raw < 1 || raw > 65535 )); then
+            echo "❌ Invalid port number: '$raw' (must be between 1 and 65535)." >&2
+            return 1
+        fi
+        echo "http://127.0.0.1:${raw}"
+    elif [[ "$raw" =~ ^https?:// ]]; then
+        echo "${raw%/}"
+    else
+        echo "❌ Invalid proxy target: '$raw' (provide a port like 3000 or URL like http://127.0.0.1:3000)." >&2
+        return 1
+    fi
+}
+
+parse_vhost_meta() {
+    local conf="$1"
+    VHOST_DOMAIN=$(awk 'BEGIN{IGNORECASE=1} /^[[:space:]]*ServerName[[:space:]]+/ {gsub(/"/, "", $2); print $2; exit}' "$conf")
+
+    local proxy_url
+    proxy_url=$(awk 'BEGIN{IGNORECASE=1} /^[[:space:]]*ProxyPass[[:space:]]+\/[[:space:]]+/ {print $3; exit}' "$conf")
+
+    if [[ -n "$proxy_url" ]]; then
+        VHOST_MODE="proxy"
+        VHOST_TARGET="${proxy_url%/}"
+    else
+        local doc_root php_ver
+        doc_root=$(awk 'BEGIN{IGNORECASE=1} /^[[:space:]]*DocumentRoot[[:space:]]+/ {gsub(/"/, "", $2); print $2; exit}' "$conf")
+        php_ver=$(sed -n 's/.*php\([0-9]\)\([0-9]\)\.sock.*/\1.\2/p' "$conf" | head -n1)
+        VHOST_MODE="PHP ${php_ver:-?}"
+        VHOST_TARGET="${doc_root:--}"
+    fi
 }
 
 remove_ssl_certs() {
@@ -67,25 +112,127 @@ reload_apache() {
     sudo systemctl reload httpd
 }
 
+generate_cert() {
+    local domain="$1"
+    local crt_file="$2"
+    local key_file="$3"
+
+    export CAROOT="$CA_DIR"
+    echo "🔑 Generating dedicated SSL certificate for ${domain}..."
+    mkcert -cert-file "$crt_file" -key-file "$key_file" "$domain" "*.$domain"
+    chmod 644 "$crt_file" 2>/dev/null || sudo chmod 644 "$crt_file"
+    chmod 600 "$key_file" 2>/dev/null || sudo chmod 600 "$key_file"
+}
+
+write_vhost_config() {
+    local conf_file="$1"
+    local domain="$2"
+    local crt_file="$3"
+    local key_file="$4"
+    local proxy_target="$5"
+    local doc_root="$6"
+    local socket_path="$7"
+
+    if [[ -n "$proxy_target" ]]; then
+        cat <<EOF | sudo tee "$conf_file" > /dev/null
+# HTTP -> HTTPS Redirect VHost
+<VirtualHost *:80>
+    ServerName ${domain}
+    ServerAlias *.${domain}
+
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+# Dedicated HTTPS Reverse Proxy VHost
+<VirtualHost *:443>
+    ServerName ${domain}
+    ServerAlias *.${domain}
+
+    SSLEngine on
+    SSLCertificateFile ${crt_file}
+    SSLCertificateKeyFile ${key_file}
+
+    ProxyPreserveHost Off
+    ProxyPass / ${proxy_target}/ upgrade=websocket retry=0 timeout=5
+    ProxyPassReverse / ${proxy_target}/
+
+    <Location />
+        Require all granted
+    </Location>
+</VirtualHost>
+EOF
+    else
+        cat <<EOF | sudo tee "$conf_file" > /dev/null
+# HTTP -> HTTPS Redirect VHost
+<VirtualHost *:80>
+    ServerName ${domain}
+    ServerAlias *.${domain}
+
+    RewriteEngine On
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+# Dedicated HTTPS PHP VHost
+<VirtualHost *:443>
+    ServerName ${domain}
+    ServerAlias *.${domain}
+    DocumentRoot "${doc_root}"
+
+    SSLEngine on
+    SSLCertificateFile ${crt_file}
+    SSLCertificateKeyFile ${key_file}
+
+    <Directory "${doc_root}">
+        Options Indexes FollowSymLinks MultiViews
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.php index.html
+    </Directory>
+
+    <FilesMatch \.php$>
+        SetHandler "proxy:unix:${socket_path}|fcgi://localhost"
+    </FilesMatch>
+</VirtualHost>
+EOF
+    fi
+}
+
 # ====================================================================
 # COMMAND: link
 # ====================================================================
 cmd_link() {
     local custom_domain=""
     local php_version="8.5"
+    local php_explicit=false
+    local raw_proxy=""
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --use)
-                if [[ -z "$2" || "$2" == -* ]]; then
+                if [[ -z "${2:-}" || "$2" == -* ]]; then
                     echo "❌ Option --use requires a PHP version (e.g., --use 8.3)."
                     exit 1
                 fi
                 php_version="$2"
+                php_explicit=true
                 shift 2
                 ;;
             --use=*)
                 php_version="${1#*=}"
+                php_explicit=true
+                shift
+                ;;
+            -p|--port|--proxy)
+                if [[ -z "${2:-}" || "$2" == -* ]]; then
+                    echo "❌ Option $1 requires a port number or URL (e.g., $1 3000)."
+                    exit 1
+                fi
+                raw_proxy="$2"
+                shift 2
+                ;;
+            --port=*|--proxy=*)
+                raw_proxy="${1#*=}"
                 shift
                 ;;
             -h|--help)
@@ -107,17 +254,35 @@ cmd_link() {
         esac
     done
 
-    local socket_path
-    case "$php_version" in
-        8.3) socket_path="/run/phpfpm/php83.sock" ;;
-        8.5) socket_path="/run/phpfpm/php85.sock" ;;
-        *)
-            echo "❌ Unknown PHP version selection: $php_version (supported: 8.3, 8.5)."
-            exit 1
-            ;;
-    esac
+    if [[ -n "$raw_proxy" && "$php_explicit" == true ]]; then
+        echo "❌ Cannot combine --use (PHP-FPM) with --port/--proxy on the same VirtualHost."
+        exit 1
+    fi
 
-    local domain slug conf_file domain_crt domain_key doc_root
+    local proxy_target=""
+    local socket_path=""
+    local doc_root=""
+
+    if [[ -n "$raw_proxy" ]]; then
+        proxy_target=$(normalize_proxy_target "$raw_proxy")
+    else
+        case "$php_version" in
+            8.3) socket_path="/run/phpfpm/php83.sock" ;;
+            8.5) socket_path="/run/phpfpm/php85.sock" ;;
+            *)
+                echo "❌ Unknown PHP version selection: $php_version (supported: 8.3, 8.5)."
+                exit 1
+                ;;
+        esac
+
+        if [[ -d "$PWD/public" ]]; then
+            doc_root="$PWD/public"
+        else
+            doc_root="$PWD"
+        fi
+    fi
+
+    local domain slug conf_file domain_crt domain_key
     domain=$(normalize_domain "$custom_domain")
     slug=$(domain_to_slug "$domain")
 
@@ -125,51 +290,15 @@ cmd_link() {
     domain_crt="${CERT_DIR}/${slug}.crt"
     domain_key="${CERT_DIR}/${slug}.key"
 
-    if [[ -d "$PWD/public" ]]; then
-        doc_root="$PWD/public"
+    generate_cert "$domain" "$domain_crt" "$domain_key"
+
+    if [[ -n "$proxy_target" ]]; then
+        echo "🔗 Proxying https://${domain} -> ${proxy_target}..."
     else
-        doc_root="$PWD"
+        echo "🔗 Binding https://${domain} -> ${doc_root} (PHP ${php_version})..."
     fi
 
-    export CAROOT="$CA_DIR"
-    echo "🔑 Generating dedicated SSL certificate for ${domain}..."
-    mkcert -cert-file "$domain_crt" -key-file "$domain_key" "$domain" "*.$domain"
-    chmod 644 "$domain_crt"
-    chmod 600 "$domain_key"
-
-    echo "🔗 Binding ${domain} (HTTPS) to ${doc_root} using PHP ${php_version}..."
-    cat <<EOF | sudo tee "$conf_file" > /dev/null
-# HTTP -> HTTPS Redirect VHost
-<VirtualHost *:80>
-    ServerName ${domain}
-    ServerAlias *.${domain}
-
-    RewriteEngine On
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-</VirtualHost>
-
-# Dedicated HTTPS VHost
-<VirtualHost *:443>
-    ServerName ${domain}
-    ServerAlias *.${domain}
-    DocumentRoot "${doc_root}"
-
-    SSLEngine on
-    SSLCertificateFile ${domain_crt}
-    SSLCertificateKeyFile ${domain_key}
-
-    <Directory "${doc_root}">
-        Options Indexes FollowSymLinks MultiViews
-        AllowOverride All
-        Require all granted
-        DirectoryIndex index.php index.html
-    </Directory>
-
-    <FilesMatch \.php$>
-        SetHandler "proxy:unix:${socket_path}|fcgi://localhost"
-    </FilesMatch>
-</VirtualHost>
-EOF
+    write_vhost_config "$conf_file" "$domain" "$domain_crt" "$domain_key" "$proxy_target" "$doc_root" "$socket_path"
 
     if reload_apache; then
         echo "🚀 Success! Your site is live at https://${domain}"
@@ -179,6 +308,32 @@ EOF
         sudo systemctl reload httpd || true
         exit 1
     fi
+}
+
+# ====================================================================
+# COMMAND: proxy (shorthand)
+# ====================================================================
+cmd_proxy() {
+    case $# in
+        0)
+            echo "❌ Usage: $(basename "$0") proxy <port|url> [domain]"
+            exit 1
+            ;;
+        1)
+            cmd_link --port "$1"
+            ;;
+        2)
+            if [[ "$1" =~ ^[0-9]+$ || "$1" =~ ^https?:// ]]; then
+                cmd_link "$2" --port "$1"
+            else
+                cmd_link "$1" --port "$2"
+            fi
+            ;;
+        *)
+            echo "❌ Too many arguments for 'proxy'. Usage: $(basename "$0") proxy <port|url> [domain]"
+            exit 1
+            ;;
+    esac
 }
 
 # ====================================================================
@@ -213,7 +368,6 @@ cmd_unlink() {
         esac
     done
 
-    # Bulk wipe mode (--all)
     if [[ "$unlink_all" == true ]]; then
         echo "========================================================="
         echo "🚨 INITIATING BULK UNLINK FOR ALL VIRTUAL HOSTS"
@@ -228,12 +382,12 @@ cmd_unlink() {
         echo "🗑️  Wiping all virtual host profile configurations and SSL certs:"
         for conf in "$VHOST_DIR"/*.conf; do
             [[ -e "$conf" ]] || continue
-            local filename slug domain
+            local filename slug
             filename=$(basename "$conf")
             slug="${filename%.conf}"
-            domain=$(grep -i "ServerName" "$conf" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
+            parse_vhost_meta "$conf"
 
-            echo "   -> Removing: ${domain:-$slug}"
+            echo "   -> Removing: ${VHOST_DOMAIN:-$slug}"
             sudo rm -f "$conf"
             remove_ssl_certs "$slug"
         done
@@ -249,7 +403,6 @@ cmd_unlink() {
     slug=$(domain_to_slug "$domain")
     conf_file="${VHOST_DIR}/${slug}.conf"
 
-    # Interactive selection if no domain argument was passed and current dir has no matching vhost
     if [[ -z "$custom_domain" && ! -f "$conf_file" ]]; then
         echo "========================================================="
         echo "🌐 ACTIVE VIRTUAL HOST LINKS"
@@ -268,16 +421,13 @@ cmd_unlink() {
         local i=1
         for conf in "${confs[@]}"; do
             [[ -e "$conf" ]] || continue
-            local item_domain item_root
-            item_domain=$(grep -i "ServerName" "$conf" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
-            item_root=$(grep -i "DocumentRoot" "$conf" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
-
-            printf "  [\033[1;36m%2d\033[0m] %-28s -> %s\n" "$i" "$item_domain" "$item_root"
+            parse_vhost_meta "$conf"
+            printf "  [\033[1;36m%2d\033[0m] %-28s -> %s (%s)\n" "$i" "$VHOST_DOMAIN" "$VHOST_TARGET" "$VHOST_MODE"
             i=$((i + 1))
         done
 
         echo ""
-        printf "  [\033[1;31m q\033[0m] Cancel / Exit"
+        printf "  [\033[1;31m q\033[0m] Cancel / Exit\n"
         echo "========================================================="
 
         read -rp "Enter your selection: " choice
@@ -286,13 +436,13 @@ cmd_unlink() {
             exit 0
         fi
 
-        if [[ "$choice" =~ ^[0-9]+$ ]] && [[ "$choice" -ge 1 && "$choice" -lt "$i" ]]; then
+        if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice >= 1 && choice < i )); then
             conf_file="${confs[$((choice - 1))]}"
             local filename
             filename=$(basename "$conf_file")
             slug="${filename%.conf}"
-            domain=$(grep -i "ServerName" "$conf_file" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
-            domain="${domain:-${slug}.test}"
+            parse_vhost_meta "$conf_file"
+            domain="${VHOST_DOMAIN:-${slug}.${DOMAIN_EXT}}"
         else
             echo "❌ Invalid selection."
             exit 1
@@ -325,23 +475,12 @@ cmd_links() {
         exit 0
     fi
 
-    printf "  %-30s %-8s %s\n" "DOMAIN" "PHP" "DOCUMENT ROOT"
+    printf "  %-30s %-10s %s\n" "DOMAIN" "MODE" "TARGET / DOCUMENT ROOT"
     echo "--------------------------------------------------------------------------------"
     for conf in "$VHOST_DIR"/*.conf; do
         [[ -e "$conf" ]] || continue
-        local domain doc_root php_ver
-        domain=$(grep -i "ServerName" "$conf" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
-        doc_root=$(grep -i "DocumentRoot" "$conf" | head -n1 | awk '{print $2}' | tr -d '"\r\n')
-
-        if grep -q "php83.sock" "$conf"; then
-            php_ver="8.3"
-        elif grep -q "php85.sock" "$conf"; then
-            php_ver="8.5"
-        else
-            php_ver="unknown"
-        fi
-
-        printf "  %-30s %-8s %s\n" "https://${domain}" "$php_ver" "$doc_root"
+        parse_vhost_meta "$conf"
+        printf "  %-30s %-10s %s\n" "https://${VHOST_DOMAIN}" "$VHOST_MODE" "$VHOST_TARGET"
     done
     echo "================================================================================"
 }
@@ -354,6 +493,10 @@ case "$SUBCOMMAND" in
     link)
         shift
         cmd_link "$@"
+        ;;
+    proxy)
+        shift
+        cmd_proxy "$@"
         ;;
     unlink)
         shift

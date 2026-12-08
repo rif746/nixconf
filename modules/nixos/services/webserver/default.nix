@@ -11,28 +11,62 @@
     let
       cfg = config.nixos.services.webserver;
       certDir = "/var/lib/ssl";
+      domainName = lib.removePrefix "." cfg.domainName;
+      mailpitDomain =
+        if lib.hasInfix "." cfg.mailpitDomain then
+          cfg.mailpitDomain
+        else
+          "${cfg.mailpitDomain}.${domainName}";
     in
     {
       imports = [
         (import ./partials/_php.nix { inherit user cfg; })
-        (import ./partials/_httpd.nix { inherit user cfg certDir; })
+        (import ./partials/_httpd.nix {
+          inherit
+            user
+            cfg
+            certDir
+            domainName
+            mailpitDomain
+            ;
+        })
         (import ./partials/_services.nix { inherit user cfg; })
-        (import ./partials/_dns-ssl.nix { inherit user cfg certDir; })
+        (import ./partials/_dns-ssl.nix {
+          inherit
+            user
+            cfg
+            certDir
+            domainName
+            mailpitDomain
+            ;
+        })
       ];
 
       options.nixos.services.webserver = {
-        enable = lib.mkEnableOption "Local Web Development Environment (Apache, MariaDB, Dnsmasq for *.test)";
+        enable = lib.mkEnableOption "Local Web Development Environment";
 
+        domainName = lib.mkOption {
+          type = lib.types.str;
+          default = "test";
+          description = "Development Domain";
+        };
+
+        tailscaleIp = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          description = "Tailscale IP for external access. this will replace localhost 127.0.0.1";
+        };
         mailpitDomain = lib.mkOption {
           type = lib.types.str;
-          default = "mailpit.test";
+          default = "mailpit";
           description = "Domain name to access Mailpit web UI";
         };
       };
 
       config = lib.mkIf cfg.enable {
         environment.systemPackages = [
-          (pkgs.writeShellScriptBin "web" (builtins.readFile ./scripts/web.sh))
+          (pkgs.writeShellScriptBin "web" (
+            builtins.replaceStrings [ "@domainName@" ] [ domainName ] (builtins.readFile ./scripts/web.sh)
+          ))
           pkgs.nodejs
           pkgs.nss
           pkgs.openssl

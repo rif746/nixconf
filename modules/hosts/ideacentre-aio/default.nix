@@ -48,25 +48,36 @@
           lowspec.enable = true;
           desktop.cinnamon.enable = true;
           services = {
-            webserver.enable = true;
+            webserver = {
+              enable = true;
+              tailscaleIp = "100.101.70.19";
+            };
             vnc = {
               enable = true;
-              backend = "xvnc";
-              resolution = "1920x1080";
+              onDemand = true;
+              resolution = "1366x768";
+              depth = 16;
               sessionCommand = "cinnamon-session";
             };
             ssh = {
               enable = true;
               passwordAuth.enable = true;
+              trustedCA = [
+                "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEjl5yTxHYK30VpXF1T0fT4Kr+4eNtomOMEw03RJodKY9KUUduDvrNuZqGO041nEeQYETwOsKjFDEiRkyRijF3k= open-ssh-ca@cloudflareaccess.org"
+              ];
+            };
+            tailscale = {
+              enable = true;
+              exitNode.enable = true;
             };
             cloudflared = {
               enable = true;
-              tunnels."5b502a52-c6dc-484e-a5ba-d0f508344705" = {
+              tunnels."8b141cc2-8ae7-4354-8a34-4e34af53a265" = {
                 credentialsFile = "/etc/secrets/cloudflared-tunnel.json";
-                warpRouting.enable = true;
                 default = "http_status:404";
                 ingress = {
-                  "ideacenter.syarifubaidillah.my.id" = "ssh://localhost:22";
+                  "ideacentre-ssh.syarifubaidillah.my.id" = "ssh://localhost:22";
+                  "ideacentre-vnc.syarifubaidillah.my.id" = "tcp://localhost:5900";
                 };
               };
             };

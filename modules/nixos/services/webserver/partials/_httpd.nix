@@ -2,13 +2,15 @@
   user,
   cfg,
   certDir,
+  mailpitDomain,
+  domainName,
 }:
 { lib, pkgs, ... }:
 let
   apacheConf = pkgs.replaceVars ../templates/apache.conf {
     certDir = "${certDir}";
     userName = user.name;
-    mailpitDomain = cfg.mailpitDomain;
+    inherit domainName mailpitDomain;
   };
 in
 {

@@ -32,6 +32,12 @@
 
         passwordAuth.enable = lib.mkEnableOption "Password authentication for SSH";
 
+        trustedCA = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          description = "Trusted CA Keys";
+        };
+
         allowedUsers = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [ user.name ];
@@ -95,8 +101,8 @@
           ]
         );
 
-        environment.etc."ssh/cloudflare_ca.pub" = {
-          text = "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCQIOWW7N8Cm6dAG4BqjuFpzGqsct0J+H32MwKNIuXNXvTAf6y0LxgrW01dJlykm3junKxE9PG8o43FSlTExpIA= open-ssh-ca@cloudflareaccess.org";
+        environment.etc."ssh/trusted-ca.pub" = {
+          text = lib.concatLines (lib.unique (map lib.trim cfg.trustedCA));
           mode = "0644";
         };
 
@@ -104,13 +110,6 @@
           enable = true;
           ports = [ 22 ];
           openFirewall = true;
-          macs = [
-            "hmac-sha2-512-etm@openssh.com"
-            "hmac-sha2-256-etm@openssh.com"
-            "umac-128-etm@openssh.com"
-            "hmac-sha2-256"
-            "hmac-sha2-512"
-          ];
 
           settings = {
             PermitRootLogin = "no";
@@ -119,7 +118,14 @@
             AllowUsers = cfg.allowedUsers;
             X11Forwarding = false;
             PubkeyAuthentication = true;
-            TrustedUserCAKeys = "/etc/ssh/cloudflare_ca.pub";
+            TrustedUserCAKeys = "/etc/ssh/trusted-ca.pub";
+            Macs = [
+              "hmac-sha2-512-etm@openssh.com"
+              "hmac-sha2-256-etm@openssh.com"
+              "umac-128-etm@openssh.com"
+              "hmac-sha2-256"
+              "hmac-sha2-512"
+            ];
           };
         };
 

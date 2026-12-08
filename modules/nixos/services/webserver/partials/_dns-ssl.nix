@@ -2,8 +2,18 @@
   user,
   cfg,
   certDir,
+  mailpitDomain,
+  domainName,
 }:
-{ lib, pkgs, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
+let
+  tailscaleEnable = config.nixos.services.tailscale.enable;
+in
 {
   config = lib.mkIf cfg.enable {
     environment.systemPackages = with pkgs; [
@@ -11,9 +21,9 @@
       nssTools
     ];
 
-    # Generate Root CA and *.test certificates ONCE in /var/lib/ssl (persists across rebuilds)
+    # Generate Root CA and local domain certificates ONCE in /var/lib/ssl (persists across rebuilds)
     systemd.services.devkit-certs-init = {
-      description = "Generate persistent mkcert Root CA and local *.test SSL certificates";
+      description = "Generate persistent mkcert Root CA and local domain SSL certificates";
       wantedBy = [ "multi-user.target" ];
       before = [ "httpd.service" ];
       unitConfig = {
@@ -32,10 +42,10 @@
         export CAROOT=${certDir}/ca
 
         mkcert -cert-file ${certDir}/certs/localhost.crt -key-file ${certDir}/certs/localhost.key \
-          "*.test" "localhost" "127.0.0.1" "::1"
+          "*.${domainName}" "localhost" "127.0.0.1" "::1"
 
         mkcert -cert-file ${certDir}/certs/mailpit.crt -key-file ${certDir}/certs/mailpit.key \
-          "${cfg.mailpitDomain}" "*.${cfg.mailpitDomain}"
+          "${mailpitDomain}" "*.${domainName}"
 
         chown -R ${user.name}:users ${certDir}
         chmod 0775 ${certDir} ${certDir}/ca ${certDir}/certs
@@ -83,13 +93,19 @@
     services.dnsmasq = {
       enable = true;
       settings = {
-        address = [
-          "/.test/127.0.0.1"
-          "/.test/::1"
-        ];
-        interface = "lo";
-        bind-interfaces = true;
-        no-dhcp-interface = "lo";
+        local = "/${domainName}/";
+        address = lib.mkForce (
+          if tailscaleEnable then
+            [ "/.${domainName}/${cfg.tailscaleIp}" ]
+          else
+            [
+              "/.${domainName}/127.0.0.1"
+              "/.${domainName}/::1"
+            ]
+        );
+        interface = [ "lo" ] ++ lib.optionals tailscaleEnable [ "tailscale0" ];
+        no-dhcp-interface = [ "lo" ] ++ lib.optionals tailscaleEnable [ "tailscale0" ];
+        bind-dynamic = true;
       };
     };
 
