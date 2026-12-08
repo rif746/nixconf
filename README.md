@@ -1,4 +1,3 @@
-
 # ❄️ NixOS & Home Manager Configuration
 
 This repository contains the NixOS system and Home Manager user environment configuration, built declaratively, modularly, and on top of **Flakes** (`flake-parts`).
@@ -31,7 +30,9 @@ This repository contains the NixOS system and Home Manager user environment conf
 ├── flake.nix
 ├── docs/                          # Service and remote access guides
 │   ├── cloudflare.md
+│   ├── code-server.md
 │   ├── ssh.md
+│   ├── tailscale.md
 │   └── vnc.md
 ├── modules/
 │   ├── features/                  # Home Manager feature modules (user space)
@@ -45,12 +46,15 @@ This repository contains the NixOS system and Home Manager user environment conf
 │   │   └── pc-a520m/              # AMD A520M host and hardware configuration (_hardware.nix)
 │   └── nixos/                     # NixOS system-space modules
 │       ├── desktop/               # Desktop Environment (Plasma 6, Cinnamon, DWM)
-│       ├── services/              # System services (ssh, cloudflared, vnc)
-│       │   ├── ssh.nix
+│       ├── services/              # System services (ssh, tailscale, cloudflared, code-server, vnc, webserver)
 │       │   ├── cloudflared.nix
-│       │   └── vnc.nix
+│       │   ├── code-server.nix
+│       │   ├── ssh.nix
+│       │   ├── tailscale.nix
+│       │   ├── vnc.nix
+│       │   └── webserver/
 │       ├── system/                # Core OS (bootloader, audio, joystick, users)
-│       └── tools/                 # System tools (including Cloudflare WARP, webserver, gaming, virtualization)
+│       └── tools/                 # System tools (Cloudflare WARP, gaming, virtualization)
 │           └── warp.nix           # nixos.tools.cloudflare-warp
 ```
 
@@ -63,16 +67,19 @@ This repository contains the NixOS system and Home Manager user environment conf
 | Option | Type | Description |
 | --- | --- | --- |
 | `nixos.desktop.plasma.enable` | `bool` | Enable the KDE Plasma 6 desktop environment |
-| `nixos.services.ssh.enable` | `bool` | Enable hardened OpenSSH server and global host aliases; configure `passwordAuth.enable`, `allowedUsers` (`listOf str`, default current user), `authorizedKeys` (`listOf str`, default `[]`), and `hosts` (default `{}`; alias records include `hostname`, optional `user`, `port`, `identityFile`, and `extraConfig`) |
+| `nixos.desktop.cinnamon.enable` | `bool` | Enable the Cinnamon desktop environment |
+| `nixos.services.ssh.enable` | `bool` | Enable hardened OpenSSH server and global host aliases; configure `passwordAuth.enable`, `trustedCA` (`listOf str`, default `[]`), `allowedUsers` (`listOf str`, default `[ user.name ]`), `authorizedKeys` (`listOf str`, default `[]`), and `hosts` (default `{}`) |
+| `nixos.services.tailscale.enable` | `bool` | Enable Tailscale mesh VPN (`services.tailscale`) with `exitNode.enable` (`bool`, default `false`) and trusted `tailscale0` firewall rules |
 | `nixos.services.cloudflared.enable` | `bool` | Enable Cloudflare Tunnel; `package` selects the `cloudflared` package and `tunnels` (default `{}`) defines tunnel credentials, WARP routing, fallback service, and ingress |
-| `nixos.services.vnc.enable` | `bool` | Enable localhost-bound virtual VNC; `backend` is `xvnc` (default; `wayvnc` reserved but not implemented), `user` defaults to `syarif`, `display` to `1`, `port` to `5900`, `resolution` to `1920x1080`, and `sessionCommand` to `cinnamon-session` |
+| `nixos.services.code-server.enable` | `bool` | Enable localhost-bound browser VS Code (`code-server`) with `onDemand` socket activation (default `true`), `idleTimeout` (`"15m"`), `port` (`8080`), `auth` (`"password"` or `"none"`), `hashedPassword`, `extraPackages`, and `extensions` |
+| `nixos.services.vnc.enable` | `bool` | Enable localhost-bound virtual VNC (`backend` `"xvnc"`, `onDemand` default `true`, `user` default `user.name`, `display` `1`, `port` `5900`, `resolution` `"1366x768"`, `depth` `16`, `sessionCommand` `"cinnamon-session"`, automatic audio muting, and `client.targets`) |
+| `nixos.services.webserver.enable` | `bool` | Local web development stack (Apache, PHP 8.3/8.5, MariaDB, Dnsmasq, `mkcert`) with `domainName` (default `"test"`), `tailscaleIp`, `mailpitDomain` (default `"mailpit"`), and the `web` CLI (`link`, `proxy`, `unlink`, `links`) |
 | `nixos.tools.cloudflare-warp.enable` | `bool` | Enable the Cloudflare WARP service (`services.cloudflare-warp`); this option is under `nixos.tools`, not `nixos.services` |
 | `nixos.tools.gaming.enable` | `bool` | Enable the gaming environment (Steam, GameMode) |
-| `nixos.tools.webserver.enable` | `bool` | Local development stack (Apache, PHP 8.3/8.5, MariaDB, Dnsmasq `*.test`) |
 | `nixos.tools.virtualisation.kvm.enable` | `bool` | KVM / QEMU and Libvirtd virtualization |
 | `nixos.tools.virtualisation.docker.enable` | `bool` | Docker container engine |
 
-The `ideacentre-aio` host currently enables SSH (including password authentication), a WARP-routed Cloudflare tunnel, and the `xvnc` virtual desktop. `lowend-pc` and `pc-a520m` do not enable these services.
+The `ideacentre-aio` host currently enables SSH (with password authentication and `trustedCA`), Tailscale (as an exit node), a Cloudflare Tunnel (for SSH, VNC, and `code-server`), on-demand `xvnc`, on-demand `code-server`, and the local `webserver` stack bound to Tailscale. `lowend-pc` and `pc-a520m` do not enable these remote services.
 
 ### Home Manager (`features.*`)
 
@@ -111,9 +118,11 @@ rm configuration.nix
 
 ### 2. Service & Remote Access Guides
 
+- [Tailscale mesh VPN, Split DNS, and remote access](docs/tailscale.md)
 - [SSH server and Cloudflare Access Browser SSH](docs/ssh.md)
 - [Cloudflare Tunnel and WARP setup](docs/cloudflare.md)
-- [Secure VNC access over WARP and SSH](docs/vnc.md)
+- [On-demand code-server (Browser VS Code)](docs/code-server.md)
+- [Secure VNC access over Tailscale, WARP, and SSH](docs/vnc.md)
 
 ### 3. Build and Switch the Configuration
 

@@ -40,7 +40,7 @@
 
       { imports = builtins.attrValues self.nixosModules; }
 
-      ({ ... }: {
+      ({ pkgs, ... }: {
         networking.hostName = "ideacentre-aio";
         system.stateVersion = "26.05";
 
@@ -58,6 +58,10 @@
               resolution = "1366x768";
               depth = 16;
               sessionCommand = "cinnamon-session";
+            };
+            code-server = {
+              enable = true;
+              port = 8800;
             };
             ssh = {
               enable = true;
@@ -77,6 +81,7 @@
                 default = "http_status:404";
                 ingress = {
                   "ideacentre-ssh.syarifubaidillah.my.id" = "ssh://localhost:22";
+                  "ideacentre-code.syarifubaidillah.my.id" = "http://localhost:8800";
                   "ideacentre-vnc.syarifubaidillah.my.id" = "tcp://localhost:5900";
                 };
               };
