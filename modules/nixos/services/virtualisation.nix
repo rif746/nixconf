@@ -1,5 +1,5 @@
 { ... }: {
-  flake.nixosModules.virtualisation =
+  flake.nixosModules.services-virtualisation =
     {
       user,
       config,
@@ -8,10 +8,10 @@
       ...
     }:
     let
-      cfg = config.nixos.tools.virtualisation;
+      cfg = config.nixos.services.virtualisation;
     in
     {
-      options.nixos.tools.virtualisation = {
+      options.nixos.services.virtualisation = {
         kvm.enable = lib.mkEnableOption "Kernel-based Virtualisation";
         docker = {
           enable = lib.mkEnableOption "Docker container";

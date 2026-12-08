@@ -12,7 +12,7 @@
   ...
 }:
 let
-  tailscaleEnable = config.nixos.services.tailscale.enable;
+  tailscaleEnable = config.nixos.services.tailscale.enable && cfg.tailscaleIp != null;
 in
 {
   config = lib.mkIf cfg.enable {

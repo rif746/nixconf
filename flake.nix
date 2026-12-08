@@ -1,15 +1,15 @@
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
 
     wrapper-modules.url = "github:nix-community/nix-wrapper-modules";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     llm-agents.url = "github:numtide/llm-agents.nix";
-    stylix.url = "github:nix-community/stylix/release-26.05";
-    nixvim.url = "github:nix-community/nixvim/nixos-26.05";
+    stylix.url = "github:nix-community/stylix/release-26.11";
+    nixvim.url = "github:nix-community/nixvim/nixos-26.11";
     rif-nixvim.url = "gitlab:rif746/nixvim";
     twindesk.url = "github:InukaAsith/TwinDesk";
 

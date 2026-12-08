@@ -53,6 +53,7 @@
 
         tailscaleIp = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
+          default = null;
           description = "Tailscale IP for external access. this will replace localhost 127.0.0.1";
         };
         mailpitDomain = lib.mkOption {

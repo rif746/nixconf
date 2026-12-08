@@ -46,10 +46,12 @@
         nixos = {
           lowspec.enable = true;
           desktop.cinnamon.enable = true;
-          tools = {
-            devkit.adb.enable = true;
+          services = {
             webserver.enable = true;
             virtualisation.kvm.enable = true;
+          };
+          tools = {
+            devkit.adb.enable = true;
             twindesk.enable = true;
           };
         };

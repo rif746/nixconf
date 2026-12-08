@@ -52,6 +52,10 @@
           desktop.plasma.enable = true;
           services = {
             webserver.enable = true;
+            tailscale.enable = true;
+            virtualisation = {
+              kvm.enable = true;
+            };
           };
           tools = {
             twindesk.enable = true;
@@ -65,9 +69,6 @@
                 enable = true;
                 withExtraTools = true;
               };
-            };
-            virtualisation = {
-              kvm.enable = true;
             };
           };
         };
