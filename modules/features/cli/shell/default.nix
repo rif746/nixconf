@@ -1,4 +1,5 @@
-{ ... }: {
+{ ... }:
+{
   flake.homeModules.shell =
     { pkgs, user, ... }:
     let
@@ -49,6 +50,34 @@
           fi
         done
       '';
+
+      nixClearScript = pkgs.writeShellScriptBin "nix-clear" ''
+        set -euo pipefail
+
+        get_store_used() {
+          df -h /nix/store | awk 'NR==2 {print $3 " used / " $2 " total (" $5 ", avail: " $4 ")"}'
+        }
+
+        BEFORE=$(get_store_used)
+        echo "==> Nix store before: $BEFORE"
+
+        echo "==> Cleaning user & Home Manager generations..."
+        nix-collect-garbage -d
+
+        echo "==> Cleaning system generations & dead store paths..."
+        sudo nix-collect-garbage -d
+
+        echo "==> Deduplicating identical files in /nix/store..."
+        sudo nix-store --optimise
+
+        echo "==> Refreshing boot menu entries..."
+        sudo /run/current-system/bin/switch-to-configuration boot
+
+        AFTER=$(get_store_used)
+        echo "==> Cleanup complete!"
+        echo "    Before: $BEFORE"
+        echo "    After : $AFTER"
+      '';
     in
     {
       imports = [
@@ -59,11 +88,11 @@
         packages = [
           pkgs.devenv
           dragonDropHandler
+          nixClearScript
         ];
         shellAliases = {
           rebuild = "sudo nixos-rebuild switch --flake";
           retest = "sudo nixos-rebuild test --flake";
-          nix-clear = "sudo nix-collect-garbage -d";
           c = "clear";
           g = "git";
           drag = "${pkgs.dragon-drop}/bin/dragon-drop -a -x";
@@ -78,7 +107,7 @@
         settings = {
           "$schema" = "https://starship.rs/config-schema.json";
 
-          format = "$hostname$directory$sudo$cmd_duration($git_branch$git_commit$git_state$git_metrics$git_status)([via ](bright-black)$nix_shell\${custom.flake}$nodejs$php$bun$golang$python)$line_break$character";
+          format = "$hostname$directory$sudo$cmd_duration($git_branch$git_commit$git_state$git_metrics$git_status)([via ](bright-black)$nix_shell\${custom.flake}$nodejs$php$bun$golang$python$rust)$line_break$character";
           right_format = "";
 
           # Prompt Character
@@ -210,6 +239,12 @@
             format = "[| ](bright-black)[$symbol$pyenv_prefix($version)(\\($virtualenv\\))]($style) ";
             symbol = " ";
             style = "yellow";
+          };
+
+          rust = {
+            format = "[| ](bright-black)[$symbol($version)]($style) ";
+            symbol = " ";
+            style = "red";
           };
         };
       };

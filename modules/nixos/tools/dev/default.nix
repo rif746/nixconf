@@ -20,9 +20,11 @@
       ];
 
       options.nixos.tools.devkit = {
-        adb.enable = lib.mkEnableOption "ADB and fastboot USB debugging tools";
-        sdk.enable = lib.mkEnableOption "Android SDK, JDK 17, and command-line build tools";
-        flutter.enable = lib.mkEnableOption "Flutter SDK and full Android development environment";
+        android = {
+          adb.enable = lib.mkEnableOption "ADB and fastboot USB debugging tools";
+          sdk.enable = lib.mkEnableOption "Android SDK, JDK 17, and command-line build tools";
+          flutter.enable = lib.mkEnableOption "Flutter SDK and full Android development environment";
+        };
         cpp.enable = lib.mkEnableOption "C/C++ Development Environment";
         golang.enable = lib.mkEnableOption "Go Development Environment";
         rust.enable = lib.mkEnableOption "Rust Development Environment";

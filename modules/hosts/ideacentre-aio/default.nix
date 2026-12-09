@@ -14,8 +14,10 @@
             apps = {
               browser.enable = true;
               kitty.enable = true;
+              wine.enable = true;
+            };
+            development = {
               jetbrains = {
-                enable = true;
                 phpstorm.enable = true;
                 datagrip.enable = true;
               };
@@ -59,9 +61,11 @@
               depth = 16;
               sessionCommand = "cinnamon-session";
             };
-            code-server = {
+            openvscode-server = {
               enable = true;
               port = 8800;
+              onDemand = true;
+              withoutConnectionToken = true;
             };
             ssh = {
               enable = true;
@@ -88,7 +92,7 @@
             };
           };
           tools = {
-            devkit.adb.enable = true;
+            devkit.android.adb.enable = true;
             twindesk.enable = true;
           };
         };

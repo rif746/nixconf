@@ -6,9 +6,9 @@
   ...
 }:
 let
-  adbCfg = cfg.adb;
-  sdkCfg = cfg.sdk;
-  flutterCfg = cfg.flutter;
+  adbCfg = cfg.android.adb;
+  sdkCfg = cfg.android.sdk;
+  flutterCfg = cfg.android.flutter;
   defaultBrowser = config.home-manager.users.${user.name}.features.apps.browser.default or "firefox";
 
   androidComposition = pkgs.androidenv.composeAndroidPackages {

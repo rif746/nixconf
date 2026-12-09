@@ -60,15 +60,13 @@
           tools = {
             twindesk.enable = true;
             devkit = {
-              adb.enable = true;
+              android.adb.enable = true;
               golang.enable = true;
             };
             gaming = {
-              enable = true;
-              steam = {
-                enable = true;
-                withExtraTools = true;
-              };
+              steam.enable = true;
+              steam.autoStart = true;
+              gameutils.enable = true;
             };
           };
         };
