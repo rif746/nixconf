@@ -28,6 +28,7 @@
             qdiskinfo
             ctags
             kdePackages.filelight
+            kdePackages.krfb
           ];
         };
 

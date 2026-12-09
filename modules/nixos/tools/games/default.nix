@@ -1,9 +1,10 @@
-{ ... }:
+{ inputs, ... }:
 {
   flake.nixosModules.tools-gaming =
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -15,7 +16,11 @@
         (import ./partials/_steam.nix { cfg = cfg.steam; })
         (import ./partials/_lutris.nix { cfg = cfg.lutris; })
         (import ./partials/_epic.nix { cfg = cfg.epic; })
-        (import ./partials/_minecraft.nix { cfg = cfg.minecraft; })
+        (import ./partials/_minecraft.nix {
+          cfg = cfg.minecraft;
+          systems = pkgs.stdenv.hostPlatform.system;
+          inherit inputs;
+        })
       ];
 
       options.nixos.tools.gaming = {

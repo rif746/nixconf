@@ -4,6 +4,8 @@
 
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
+    nixvim.url = "github:nix-community/nixvim/nixos-26.11";
+    rif-nixvim.url = "gitlab:rif746/nixvim";
 
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
@@ -17,16 +19,6 @@
 
     stylix = {
       url = "github:nix-community/stylix/release-26.11";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    nixvim = {
-      url = "github:nix-community/nixvim/nixos-26.11";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    rif-nixvim = {
-      url = "gitlab:rif746/nixvim";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

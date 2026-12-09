@@ -3,10 +3,13 @@
 let
   mkLaunchers =
     {
+      pkgs,
       userCfg,
       osCfg ? { },
     }:
     let
+      godotVersion = lib.versions.majorMinor pkgs.godotPackages.godot.version;
+
       optionalLaunchers = [
         {
           cond =
@@ -25,31 +28,41 @@ let
           desktop = "ferdium.desktop";
         }
         {
-          cond = (osCfg.nixos.tools.gaming.enable or false) || (osCfg.modules.gaming.enable or false);
-          desktop = "steam.desktop";
-        }
-        {
-          cond = userCfg.features.apps.jetbrains.android-studio.enable or false;
+          cond = userCfg.features.development.jetbrains.android-studio.enable or false;
           desktop = "android-studio.desktop";
         }
         {
-          cond = userCfg.features.apps.jetbrains.phpstorm.enable or false;
+          cond = userCfg.features.development.jetbrains.phpstorm.enable or false;
           desktop = "phpstorm.desktop";
         }
         {
-          cond = userCfg.features.apps.jetbrains.datagrip.enable or false;
+          cond = userCfg.features.development.jetbrains.datagrip.enable or false;
           desktop = "datagrip.desktop";
         }
         {
-          cond = userCfg.features.apps.jetbrains.pycharm.enable or false;
+          cond = userCfg.features.development.jetbrains.pycharm.enable or false;
           desktop = "pycharm.desktop";
         }
         {
-          cond = userCfg.features.apps.jetbrains.goland.enable or false;
+          cond = userCfg.features.development.jetbrains.goland.enable or false;
           desktop = "goland.desktop";
         }
         {
-          cond = osCfg.modules.gaming.steam.enable or false;
+          cond = userCfg.features.development.godot.enable or false;
+          desktop = "org.godotengine.Godot${godotVersion}.desktop";
+        }
+        {
+          cond =
+            (userCfg.features.development.godot.enable or false)
+            && (userCfg.features.development.godot.mono.enable or false);
+          desktop = "org.godotengine.GodotSharp${godotVersion}.desktop";
+        }
+        {
+          cond = userCfg.features.development.vscode.enable or false;
+          desktop = "codium.desktop";
+        }
+        {
+          cond = osCfg.nixos.tools.gaming.steam.enable or false;
           desktop = "steam.desktop";
         }
       ];
@@ -58,7 +71,7 @@ let
 in
 {
   flake.nixosModules.desktop-launchers =
-    { config, ... }:
+    { config, pkgs, ... }:
     let
       hmUsers = lib.attrValues (config.home-manager.users or { });
     in
@@ -70,6 +83,7 @@ in
           lib.concatMap (
             u:
             mkLaunchers {
+              inherit pkgs;
               userCfg = u;
               osCfg = config;
             }
@@ -79,12 +93,18 @@ in
     };
 
   flake.homeModules.desktop-launchers =
-    { config, osConfig, ... }:
+    {
+      config,
+      osConfig,
+      pkgs,
+      ...
+    }:
     {
       options.features.desktop.optionalLaunchers = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         readOnly = true;
         default = mkLaunchers {
+          inherit pkgs;
           userCfg = config;
           osCfg = osConfig;
         };

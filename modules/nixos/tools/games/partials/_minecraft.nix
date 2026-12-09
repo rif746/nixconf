@@ -1,21 +1,16 @@
-{ cfg }:
+{
+  cfg,
+  inputs,
+  systems,
+}:
 {
   options,
   lib,
   pkgs,
-  freesmlauncher,
-  system,
   ...
 }:
 let
   hasHomeManager = options ? home-manager;
-  prismPkg = freesmlauncher.packages.${system}.freesmlauncher.override {
-    jdks = with pkgs; [
-      jdk21
-      jdk17
-      jdk8
-    ];
-  };
 in
 {
   config = lib.mkIf cfg.enable (
@@ -25,13 +20,13 @@ in
           {
             programs.prismlauncher = {
               enable = true;
-              package = prismPkg;
+              package = inputs.freesmlauncher.packages.${systems}.freesmlauncher;
             };
           }
         ];
       })
       (lib.mkIf (!hasHomeManager) {
-        environment.systemPackages = [ prismPkg ];
+        environment.systemPackages = [ inputs.freesmlauncher.packages.${systems}.freesmlauncher ];
       })
     ]
   );

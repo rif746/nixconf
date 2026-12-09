@@ -17,6 +17,7 @@
           (import ./partials/_konsole.nix { inherit pkgs lib config; })
 
           {
+            stylix.targets.qt.enable = false;
             home = {
               packages = with pkgs; [
                 (python314.withPackages (

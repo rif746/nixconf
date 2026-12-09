@@ -14,8 +14,9 @@
             apps = {
               browser.enable = true;
               communication.enable = true;
+            };
+            development = {
               jetbrains = {
-                enable = true;
                 phpstorm.enable = true;
                 datagrip.enable = true;
               };
@@ -51,8 +52,11 @@
         nixos = {
           desktop.plasma.enable = true;
           services = {
-            webserver.enable = true;
             tailscale.enable = true;
+            webserver = {
+              enable = true;
+              domainName = "local";
+            };
             virtualisation = {
               kvm.enable = true;
             };
@@ -67,6 +71,8 @@
               steam.enable = true;
               steam.autoStart = true;
               gameutils.enable = true;
+              lutris.enable = true;
+              minecraft.enable = true;
             };
           };
         };

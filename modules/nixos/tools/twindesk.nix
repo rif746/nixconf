@@ -26,6 +26,7 @@
           openFirewall = true;
           enableWifiDirect = true;
           virtualCamera = true;
+          inputGroups = true;
           uinput = true;
         };
       };
